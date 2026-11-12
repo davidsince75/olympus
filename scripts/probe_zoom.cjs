@@ -9,7 +9,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const raw=fs.readFileSync(SRC,"utf8");
   const p=path.join(__dirname,"..","build","_probe_zoom.html");
   fs.writeFileSync(p,SK(raw.replace(ANCHOR,"\nrequestAnimationFrame(frame);\n"+HARNESS+"})();\n</script>")));
-  const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium-1194/chrome-linux/chrome",args:["--no-sandbox"]});
+  const b=await chromium.launch({executablePath:process.env.OLYMPUS_CHROME||"/opt/pw-browsers/chromium-1194/chrome-linux/chrome",args:["--no-sandbox"]});
   const pg=await b.newPage({viewport:{width:1500,height:1000}});
   const errs=[]; pg.on("pageerror",e=>errs.push(String(e)));
   pg.on("console",m=>{if(m.type()==="error")errs.push(m.text());});

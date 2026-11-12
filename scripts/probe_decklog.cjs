@@ -24,6 +24,8 @@ try { ({ chromium } = require('playwright-core')); } catch (e) { ({ chromium } =
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.resolve(process.argv[2] || path.join(ROOT, 'dist', 'deck.html'));
+// calendar months the record spans, from the ingest manifest — not a constant
+const NMONTHS = (()=>{const m=JSON.parse(require('fs').readFileSync(require('path').join(__dirname,'..','data','osi','manifest_nh.json'),'utf8'));return m.ymo[m.ymo.length-1]+1;})();
 const CHROME = process.env.OLYMPUS_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const ANCHOR = '\nrequestAnimationFrame(frame);\n})();\n</script>';
 const HARNESS = '\nwindow.__oly=()=>({st,sync,drawTL,OSI,EX,LAYERS,EXPL,NMON,YM0,DL,DECKLOG,LIVE,lgCSVText,lgSeries,logOpen,frameAt,hemiKey});\n';
@@ -113,7 +115,7 @@ function parseCSV(text) {
     const cur = rows.filter((r) => r.classList.contains('cur')).map((r) => r.dataset.k);
     return { n: rows.length, gaps, gapCells, cur };
   });
-  ok('extent series: one row per calendar month', ser.n === 574, `${ser.n}`);
+  ok('extent series: one row per calendar month', ser.n === NMONTHS, `${ser.n} (expected ${NMONTHS})`);
   ok('the four outage months are rows, marked', JSON.stringify(ser.gaps) === JSON.stringify(['198604', '198605', '198606', '198712']), ser.gaps.join(','));
   ok('an outage month has an empty value, not 0', ser.gapCells.every(([v, s]) => v === '' && s === 'NO OBS'), JSON.stringify(ser.gapCells[0]));
   ok('the month on the dial is highlighted', ser.cur.length === 1 && ser.cur[0] === '201601', ser.cur.join(','));
@@ -122,7 +124,7 @@ function parseCSV(text) {
     for (const id of ['extent', 'clim', 'rapid', 'roni', 'nino', 'nsidc', 'kp']) { const S = A.lgSeries(id); out[id] = S ? A.lgCSVText(S) : null; }
     return out; });
   const X = parseCSV(csv.extent);
-  ok('extent CSV: 574 rows, both hemispheres', X.rows.length === 574 && X.head.includes('sh_extent_deck_1e6km2') && X.head.includes('nh_index_km2'), `${X.rows.length} rows`);
+  ok(`extent CSV: ${NMONTHS} rows, both hemispheres`, X.rows.length === NMONTHS && X.head.includes('sh_extent_deck_1e6km2') && X.head.includes('nh_index_km2'), `${X.rows.length} rows`);
   const ref = await pg.evaluate(() => { const A = window.__oly(); const H = A.OSI.hemi; const out = {};
     for (const h of ['sh', 'nh']) { const m = {}; H[h].ymo.forEach((o, k) => { const t = A.YM0 + o; m[Math.floor(t / 12) + String(t % 12 + 1).padStart(2, '0')] = H[h].ext[k].toFixed(3); }); out[h] = m; }
     out.sii = A.DECKLOG.sii.hemi; return out; });

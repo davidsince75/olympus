@@ -1,10 +1,10 @@
 {
- "generated_utc": "2026-09-12T14:47:01Z",
+ "generated_utc": "2026-11-12T21:52:13Z",
  "hemisphere": "nh",
  "ng": 220,
  "per": 100,
  "levels": 100,
- "n": 570,
+ "n": 572,
  "m0": "197811",
  "epsg": 3413,
  "normalising_latitude": 45.0,
@@ -12,7 +12,12 @@
  "extent": {
   "threshold_pct": 15.0,
   "method": "exact cell count on the EASE2 25 km source grid x 625 km2",
-  "checked_against_published_deck": 570
+  "checked_against_published_deck": 570,
+  "extended": {
+   "by": "ingest/extend_osisaf.py",
+   "check": "202607 re-derived from source: extent and all 48400 cells identical",
+   "utc": "2026-11-12T21:52:13Z"
+  }
  },
  "ymo": [
   0,
@@ -584,7 +589,9 @@
   570,
   571,
   572,
-  573
+  573,
+  574,
+  575
  ],
  "ext": [
   12.126,
@@ -1156,7 +1163,9 @@
   12.166,
   10.51,
   8.079,
-  5.787
+  5.774,
+  4.982,
+  6.095
  ],
  "runs": [
   [
@@ -1176,12 +1185,6 @@
    "OSI-438/438-a ICDR v3.0",
    "icdr-v3p0-amsr",
    0
-  ],
-  [
-   569,
-   "OSI-438/438-a ICDR v3.0",
-   "icdrft-v3p0-amsr",
-   1
   ]
  ],
  "clim": [
@@ -1199,7 +1202,7 @@
   12.9855
  ],
  "file0": "ice_conc_nh_ease2-250_cdr-v3p0_197811.nc",
- "fileN": "ice_conc_nh_ease2-250_icdrft-v3p0-amsr_202608.nc",
+ "fileN": "ice_conc_nh_ease2-250_icdr-v3p0-amsr_202610.nc",
  "source_root": "https://thredds.met.no/thredds/dodsC/osisaf/met.no/reprocessed/ice",
  "sheets": [
   "osi_nh_0.png",

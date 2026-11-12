@@ -14,7 +14,7 @@ const SKELETON = (body) => `<!doctype html><html><head><meta charset="utf-8">
   const wired=raw.replace(ANCHOR,"\nrequestAnimationFrame(frame);\n"+HARNESS+"})();\n</script>");
   const p=path.join(__dirname,"..","build","_probe_layers.html");
   fs.writeFileSync(p, SKELETON(wired));
-  const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args:["--no-sandbox"]});
+  const b=await chromium.launch({executablePath:process.env.OLYMPUS_CHROME||"/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args:["--no-sandbox"]});
   const pg=await b.newPage({viewport:{width:1500,height:1000}});
   const errors=[];
   pg.on("pageerror",e=>errors.push("pageerror: "+String(e)));

@@ -91,11 +91,14 @@ mean concentration field; OSI SAF and NSIDC average the daily extents. The deck 
 0.53 (Antarctic) million km² higher on average, up to 1.5. The log carries OSI SAF's Sea Ice Index v3.0
 beside the deck's number as a reference, never merged.
 
+    python ingest/extend_osisaf.py --hemisphere nh; python ingest/extend_osisaf.py --hemisphere sh
+                                                                      # consolidate fast-track months, append new ones
+    python build/deck_osi_refresh.py dist/deck.html                   # OSI payload + timeline labels into the deck
     python ingest/fetch_sie_index.py data/osi/sie_index_v3p0.json     # OSI SAF's published index
     python ingest/check_sources.py dist/deck.html data/checks/sources.json   # re-derive from the publishers' files
     python build/patch_decklog.py --refresh                           # renew the log's payload only
 
-Run all three whenever the OSI SAF record is refreshed; `verify` fails once the checks are 45 days old.
+Run them in this order every month once OSI SAF publishes (consolidated files appear about mid-month); `verify` fails once the checks are 45 days old.
 Inside claude.ai the CSV is saved through the viewer's own save, so the deck is published with the
 `downloads` capability declared.
 
@@ -135,8 +138,8 @@ surfaces on a 390 px phone. It needs Chromium at `/opt/pw-browsers` (Claude's bu
   surfaces.
 - The deck's station layer is 20 hard-coded sites, not the Atlas register.
 - The deck is 12.9 MiB of a 16 MiB artifact cap. Two more measured layers fill it.
-- The newest month (Aug 2026) is on the deck from the fast-track files; the consolidated files have
-  existed since 16 Sep (−0.013 Arctic, −0.009 Antarctic). The OSI record needs a refresh.
+- The CO₂ / GISTEMP spine (`ingest/ingest_spine.py`, `pack_spine.py`) is built but **not in any surface**:
+  no file in `dist/` carries it. Project notes that say the deck shows it are wrong as of 12 Nov 2026.
 - The RAPID monthly means were made by a script that is not in the repository. They are reproduced
   exactly from `moc_transports.nc` by `ingest/check_sources.py`, but not rebuilt by anything here.
 - The builds are a chain of in-place patches on a 13 MB file; there is no build that goes from data to

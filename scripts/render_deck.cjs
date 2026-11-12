@@ -16,7 +16,7 @@ const { chromium } = require('playwright-core');
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'dist', 'deck.html');
 const PREFIX = process.argv[2] || path.join(ROOT, 'dist', 'deck');
-const EXEC = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const EXEC = process.env.OLYMPUS_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 
 const SKELETON = (body) => `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

@@ -1,5 +1,5 @@
 {
- "checked_utc": "2026-09-24T11:54:17Z",
+ "checked_utc": "2026-11-12T21:57:51Z",
  "by": "ingest/check_sources.py",
  "extent_method": [
   {
@@ -43,30 +43,7 @@
    "published_index": 12.683
   }
  ],
- "fast_track": [
-  {
-   "hemi": "nh",
-   "ym": "202608",
-   "fast_track_file": "ice_conc_nh_ease2-250_icdrft-v3p0-amsr_202608.nc",
-   "fast_track": 5.787,
-   "fast_track_created": "2026-09-01",
-   "deck": 5.787,
-   "consolidated_file": "ice_conc_nh_ease2-250_icdr-v3p0-amsr_202608.nc",
-   "consolidated": 5.774,
-   "consolidated_created": "2026-09-16"
-  },
-  {
-   "hemi": "sh",
-   "ym": "202608",
-   "fast_track_file": "ice_conc_sh_ease2-250_icdrft-v3p0-amsr_202608.nc",
-   "fast_track": 17.352,
-   "fast_track_created": "2026-09-01",
-   "deck": 17.352,
-   "consolidated_file": "ice_conc_sh_ease2-250_icdr-v3p0-amsr_202608.nc",
-   "consolidated": 17.343,
-   "consolidated_created": "2026-09-16"
-  }
- ],
+ "fast_track": [],
  "rapid": {
   "url": "https://rapid.ac.uk/sites/default/files/rapid_data/moc_transports.nc",
   "sha256": "ba135d9447a87c2bf5dcc8870e2cb73ff348c412fa1bc3501145e01c79788eed",
@@ -111,17 +88,17 @@
  "enso": {
   "roni": {
    "url": "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt",
-   "values": 919,
-   "equal": 919,
-   "source_values": 919
+   "values": 921,
+   "equal": 921,
+   "source_values": 921
   },
   "weekly": {
    "url": "https://www.cpc.ncep.noaa.gov/data/indices/rel_wksst9120.txt",
    "values": 157,
    "equal": 157,
-   "first": "2023-09-20",
-   "last": "2026-09-16"
+   "first": "2023-11-08",
+   "last": "2026-11-04"
   },
-  "live_built": "2026-09-24T08:36:07Z"
+  "live_built": "2026-11-12T21:57:24Z"
  }
 }

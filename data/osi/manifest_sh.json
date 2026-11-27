@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-11-12T21:52:22Z",
+ "generated_utc": "2026-11-27T18:44:14Z",
  "hemisphere": "sh",
  "ng": 220,
  "per": 100,
@@ -15,8 +15,8 @@
   "checked_against_published_deck": 570,
   "extended": {
    "by": "ingest/extend_osisaf.py",
-   "check": "202607 re-derived from source: extent and all 48400 cells identical",
-   "utc": "2026-11-12T21:52:22Z"
+   "check": "202609 re-derived from source: extent and all 48400 cells identical",
+   "utc": "2026-11-27T18:44:14Z"
   }
  },
  "ymo": [
@@ -1165,7 +1165,7 @@
   15.658,
   17.343,
   18.085,
-  17.231
+  17.124
  ],
  "runs": [
   [

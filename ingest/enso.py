@@ -11,9 +11,11 @@ Everything here is fetched at build time and stamped; nothing is typed.
              official one since Feb 2026) for all four regions, and the
              traditional Niño-3.4 beside it, so the gap between them can be shown
   roni       CPC Relative Oceanic Niño Index, every 3-month season since 1950
-  field      NOAA OISST v2.1 daily SST anomaly (vs 1991-2020), averaged over the
-             same seven days as CPC's latest weekly index, block-averaged to 1°
-             over the tropical Pacific, contoured at -1, +1, +2, +3 °C
+  field      NOAA OISST v2.1 daily SST minus NOAA PSL's 1991-2020 daily
+             climatology (ingest/oisst.py; the files' own `anom` is against
+             1971-2000), averaged over the same seven days as CPC's latest
+             weekly index, block-averaged to 1° over the tropical Pacific,
+             contoured at -1, +1, +2, +3 °C
 
 The field is checked against CPC before it is used: the mean anomaly we compute
 over the Niño-3.4 box must reproduce CPC's traditional weekly Niño-3.4 value for
@@ -26,15 +28,16 @@ import datetime as dt
 import html
 import os
 import re
-import tempfile
+import sys
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 CPC = "https://www.cpc.ncep.noaa.gov"
 DISC = CPC + "/products/analysis_monitoring/enso_advisory/ensodisc.shtml"
 REL_WK = CPC + "/data/indices/rel_wksst9120.txt"
 TRAD_WK = CPC + "/data/indices/wksst9120.for"
 RONI = CPC + "/data/indices/RONI.ascii.txt"
-OISST = "https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr"
 UA = {"User-Agent": "Olympus/1.0 (polar data deck; build-time ingest)"}
 
 # The Pacific window the contours are drawn in, continuous in longitude (east),
@@ -77,7 +80,10 @@ def status():
     chances = []
     for sent in re.split(r"(?<=[.])\s+", body):
         sent = re.sub(r"\s*\[Figs?\.[^\]]*\]", "", sent).strip()
-        if "% chance" in sent and not sent.startswith("Synopsis") and not sent.startswith("In summary"):
+        # any sentence that states a percentage and a chance, in whatever order
+        # NOAA words it ("a 75% chance of", "Chances for ... are now ~60%")
+        if re.search(r"\d\s*%", sent) and re.search(r"(?i)chance", sent) \
+                and not sent.startswith("Synopsis") and not sent.startswith("In summary"):
             chances.append(re.sub(r"\s+([.,)])", r"\1", sent))
     nxt = re.search(r"next ENSO Diagnostics? Discussion is scheduled for (\d{1,2} \w+ \d{4})", t)
     return {
@@ -141,65 +147,14 @@ def roni():
 
 
 def field(center):
-    """Weekly-mean OISST anomaly for the 7 days centred on `center`, 1°, Pacific."""
-    import numpy as np
-    import netCDF4 as nc
-    days = [center + dt.timedelta(days=k) for k in range(-3, 4)]
-    acc, cnt, used = None, None, []
-    for d in days:
-        grid = None
-        for suffix in ("", "_preliminary"):
-            url = f"{OISST}/{d:%Y%m}/oisst-avhrr-v02r01.{d:%Y%m%d}{suffix}.nc"
-            try:
-                raw = get(url, timeout=180)
-            except Exception:
-                continue
-            with tempfile.NamedTemporaryFile(suffix=".nc", delete=False) as fh:
-                fh.write(raw)
-                path = fh.name
-            try:
-                ds = nc.Dataset(path)
-                a = np.ma.filled(ds["anom"][0, 0].astype("f8"), np.nan)
-                ice = np.ma.filled(ds["ice"][0, 0].astype("f8"), 0.0)
-                lat = ds["lat"][:].astype("f8")
-                lon = ds["lon"][:].astype("f8")
-                ds.close()
-            finally:
-                os.unlink(path)
-            a[ice > 0.15] = np.nan
-            grid = (a, lat, lon)
-            used.append(f"{d:%Y%m%d}{suffix}")
-            break
-        if grid is None:
-            continue
-        a, lat, lon = grid
-        if acc is None:
-            acc = np.zeros_like(a); cnt = np.zeros_like(a)
-        ok = np.isfinite(a)
-        acc[ok] += a[ok]; cnt[ok] += 1
-    if len(used) < 5:
-        raise SystemExit(f"ABORT enso: only {len(used)} OISST days available around {center}")
-    wk = np.where(cnt > 0, acc / np.maximum(cnt, 1), np.nan)
-
-    # Niño-3.4 box mean on the 0.25° grid, cosine-weighted, against CPC's own value
-    la = (lat >= -5) & (lat <= 5)
-    lo = (lon >= 190) & (lon <= 240)
-    box = wk[np.ix_(la, lo)]
-    w = np.cos(np.deg2rad(lat[la]))[:, None] * np.isfinite(box)
-    n34 = float(np.nansum(np.nan_to_num(box) * w) / w.sum())
-
-    # 1° block means over the Pacific window (lon in 0..360 on this grid)
-    li = (lat >= LAT0) & (lat < LAT1)
-    lj = (lon >= LON0) & (lon < LON1)
-    sub = wk[np.ix_(li, lj)]
-    ny, nx = sub.shape[0] // 4, sub.shape[1] // 4
-    blk = sub[:ny * 4, :nx * 4].reshape(ny, 4, nx, 4)
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=RuntimeWarning)   # all-land blocks are NaN, by design
-        g1 = np.nanmean(np.nanmean(blk, axis=3), axis=1)
-    glat = LAT0 + 0.5 + np.arange(ny)
-    glon = LON0 + 0.5 + np.arange(nx)
+    """Weekly-mean OISST anomaly vs 1991-2020 for the 7 days centred on `center`,
+    1° block means over the tropical Pacific. See ingest/oisst.py for why the
+    files' own `anom` (1971-2000) is not used."""
+    import oisst
+    o, used = oisst.week(center, {"pac": (LON0, LON1, LAT0, LAT1)})
+    wk, lat, lon = o["pac"]
+    n34 = oisst.box_mean(wk, lat, lon, -5, 5, 190, 240)
+    g1, glat, glon = oisst.blocks(wk, lat, lon, 4)
     return g1, glat, glon, n34, used
 
 
@@ -249,7 +204,8 @@ def enso():
             "week": wk["week"], "days": used, "n34_check": round(n34, 2),
             "window": [LON0, LON1, LAT0, LAT1], "res_deg": 1, "levels": LEVELS,
             "contours": cs, "base": "1991-2020",
-            "source": "NOAA OISST v2.1 daily SST anomaly, 7-day mean",
+            "source": "NOAA OISST v2.1 daily SST, 7-day mean, minus NOAA PSL 1991-2020 daily climatology",
+            "clim_url": "https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.highres.html",
             "url": "https://www.ncei.noaa.gov/products/optimum-interpolation-sst",
         },
         "box": {"name": "Niño-3.4", "lat": [-5, 5], "lon": [-170, -120]},

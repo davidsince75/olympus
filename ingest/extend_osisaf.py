@@ -126,8 +126,15 @@ def main():
             changes.append(f"  {ym}: fast-track {ext[k]} -> consolidated {e} ({e-ext[k]:+.3f})")
             frames[k], ext[k] = f, e
             kfirst = min(kfirst, k)
-    # all frames are consolidated now unless a later fast-track month is appended
-    runs = [r for r in runs if not r[3]]
+    # A fast-track run is dropped only once every frame in it has been replaced.
+    # (Until 27 Nov 2026 this line dropped it unconditionally, so a second run in
+    # the same month relabelled a fast-track frame as consolidated without
+    # re-reading it: October 2026 sat in the record as "consolidated" with its
+    # fast-track values, and the next month's check caught it.)
+    still_ft = [k for k in range(man["n"]) if record_of(runs, k)[3]
+                and not published(hemi, AMSR, ym_of(man["m0"], ymo[k])[0])]
+    if not still_ft:
+        runs = [r for r in runs if not r[3]]
 
     # 2. append newer months
     _, tlast = ym_of(man["m0"], ymo[-1])

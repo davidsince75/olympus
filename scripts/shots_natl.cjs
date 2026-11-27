@@ -1,0 +1,40 @@
+// Olympus — pictures of the two featured events, for a human to look at.
+//   node scripts/shots_natl.cjs [dist/deck.html] [outdir]
+const { chromium } = require("playwright");
+const fs=require("fs"), path=require("path");
+const SRC = path.resolve(process.argv[2] || path.join(__dirname,"..","dist","deck.html"));
+const OUT = path.resolve(process.argv[3] || path.join(__dirname,"..","build","shots"));
+const HARNESS = '\nwindow.__oly=()=>({st,setMode,setCam,CAM,FEAT,hideEx,layers,featTab,featureNA,OC});\n';
+const ANCHOR="\nrequestAnimationFrame(frame);\n})();\n</script>";
+const SK = (b) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>${b}</body></html>`;
+(async()=>{
+  fs.mkdirSync(OUT,{recursive:true});
+  const raw=fs.readFileSync(SRC,"utf8");
+  if(!raw.includes(ANCHOR)) throw new Error("anchor");
+  const p=path.join(__dirname,"..","build","_shots_natl.html");
+  fs.writeFileSync(p, SK(raw.replace(ANCHOR,"\nrequestAnimationFrame(frame);\n"+HARNESS+"})();\n</script>")));
+  const b=await chromium.launch({executablePath:process.env.OLYMPUS_CHROME||"/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args:["--no-sandbox"]});
+  const pg=await b.newPage({viewport:{width:1600,height:1000}});
+  const errors=[]; pg.on("pageerror",e=>errors.push(String(e))); pg.on("console",m=>{ if(m.type()==="error") errors.push(m.text()); });
+  await pg.goto("file://"+p,{waitUntil:"load",timeout:180000});
+  await pg.waitForFunction(()=>window.__oly && window.__oly().OC && window.__oly().OC.ready,null,{timeout:180000}).catch(()=>{});
+  await pg.waitForTimeout(5000);
+  const still = async ()=>pg.evaluate(()=>{ const A=window.__oly(); A.CAM.auto=false; A.CAM.vlon=0; A.CAM.vlat=0; A.FEAT.hold=true; A.hideEx(); });
+  await still(); await pg.screenshot({path:path.join(OUT,"natl_0_open.png")});
+  await pg.evaluate(()=>window.__oly().featTab("natl")); await pg.waitForTimeout(800);
+  await pg.evaluate(()=>{ const A=window.__oly(); A.setCam(48,-38); A.CAM.zTarget=1.6; A.CAM.zoom=1.6; }); await still(); await pg.waitForTimeout(4000);
+  await pg.screenshot({path:path.join(OUT,"natl_1_globe_week.png")});
+  await pg.evaluate(()=>{ const A=window.__oly(); A.st.lay.hole=true; A.layers(); A.featureNA(); A.featTab("natl"); }); await pg.waitForTimeout(2500);
+  await pg.screenshot({path:path.join(OUT,"natl_2_globe_hole.png")});
+  await pg.evaluate(()=>{ const A=window.__oly(); A.setMode("N"); }); await pg.waitForTimeout(5000); await still();
+  await pg.screenshot({path:path.join(OUT,"natl_3_arctic_disc.png")});
+  await pg.evaluate(()=>{ const A=window.__oly(); A.st.lay.natl=false; A.st.lay.hole=false; A.layers(); }); await pg.waitForTimeout(1500);
+  await pg.screenshot({path:path.join(OUT,"natl_4_arctic_off.png")});
+  const rail = await pg.$("#featNA"); if(rail) await rail.screenshot({path:path.join(OUT,"natl_5_card.png")});
+  await pg.evaluate(()=>window.__oly().featTab("enso")); await pg.waitForTimeout(600);
+  const r2 = await pg.$("#feat"); if(r2) await r2.screenshot({path:path.join(OUT,"natl_6_enso_card.png")});
+  await pg.evaluate(()=>{ document.documentElement.dataset.skin="lab"; window.__oly().featTab("natl"); }); await pg.waitForTimeout(800);
+  await pg.screenshot({path:path.join(OUT,"natl_7_lab.png")});
+  console.log("ERRORS:", JSON.stringify([...new Set(errors)]));
+  await b.close(); fs.unlinkSync(p);
+})();

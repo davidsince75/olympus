@@ -59,6 +59,12 @@ def fetch(h):
         if yb * 12 + mb != ya * 12 + ma + 1:
             raise SystemExit(f"ABORT {h}: not contiguous at {a} -> {b}")
     created = next((x.split(":", 1)[1].strip() for x in head if x.lower().startswith("creation date")), None)
+    # OSI SAF's file carries the month in progress as a month-to-date mean (on
+    # 27 Nov 2026: November from 26 days). It is not a monthly value, so it is
+    # not kept: a month is taken only once it ended before the file was made.
+    if created:
+        cy, cm = int(created[:4]), int(created[5:7])
+        rows = [r for r in rows if int(r[0][:4]) * 12 + int(r[0][4:]) < cy * 12 + cm]
     return {
         "url": url,
         "sha256": hashlib.sha256(raw).hexdigest(),

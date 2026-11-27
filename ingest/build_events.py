@@ -16,6 +16,10 @@ Four sources, no account and no key on any of them:
   drift   EUMETSAT OSI SAF OSI-405 low-res drift    ~2 days   MEAS  (flag 30 only)
   sar     Copernicus Data Space, Sentinel-1         ~3 h      MEAS  (footprints)
   enso    NOAA CPC + OISST v2.1 — the featured event, see ingest/enso.py
+  natl    NOAA OISST v2.1 + ERSSTv5 — the North Atlantic cold blob, ingest/natl.py
+
+A source that fails is carried forward from --prev with its own observation
+time and listed in meta.carried; only a source with nothing to carry aborts.
 
 Every layer carries its own observation time. The build time is recorded once,
 in `meta.built`, and is never shown as the age of anything.
@@ -284,20 +288,45 @@ def main():
 
     L = {"meta": {"built": iso(NOW),
                   "note": "Each layer carries its own observation time. Never the build time."}}
-    au = aurora()
-    mx = au.pop("_max")
+    P = prev_live(a.prev) if a.prev else {}
+    carried = []
+
+    def block(name, fn):
+        # One source down must not freeze the other five. Until 27 Nov 2026 any
+        # abort here killed the whole build, the workflow fell back to the
+        # payload in dist/, and the public site sat on 12 Nov for two weeks
+        # because one guard (enso) tripped. Now a failed block is carried
+        # forward from the surface byte for byte, keeps its own observation
+        # time (so it ages on screen), and the failure is recorded in meta.
+        try:
+            return fn()
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            msg = str(e) or type(e).__name__
+            if name not in P:
+                raise SystemExit(f"ABORT {name}: {msg} — and no previous block to carry forward")
+            print(f"CARRIED {name}: {msg}")
+            carried.append({"block": name, "reason": msg[:300]})
+            return P[name]
+
+    au = block("aurora", aurora)
+    mx = au.pop("_max", {"nh": "-", "sh": "-"})
     L["aurora"] = au
-    L["kp"] = kp()
-    L["drift"] = drift()
-    L["sar"] = sar()
-    # the featured event (ingest/enso.py): NOAA's status, indices and this week's
-    # SST anomaly field, cross-checked against CPC before it is accepted
+    L["kp"] = block("kp", kp)
+    L["drift"] = block("drift", drift)
+    L["sar"] = block("sar", sar)
+    # the featured events: NOAA's El Niño status, indices and this week's SST
+    # anomaly field, cross-checked against CPC before it is accepted
+    # (ingest/enso.py); and the North Atlantic cold blob on the same week
+    # (ingest/natl.py)
     from enso import enso
-    L["enso"] = enso()
-    if a.prev:
-        P = prev_live(a.prev)
-        if "gibs" in P:
-            L["gibs"] = P["gibs"]
+    from natl import natl
+    L["enso"] = block("enso", enso)
+    wk = dt.date.fromisoformat(L["enso"]["weekly"]["week"])
+    L["natl"] = block("natl", lambda: natl(wk))
+    if carried:
+        L["meta"]["carried"] = carried
+    if "gibs" in P:
+        L["gibs"] = P["gibs"]
     finite(L)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     txt = json.dumps(L, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -312,6 +341,11 @@ def main():
     print(f"enso    {E['status']['alert']} ({E['status']['issued']}) · Niño-3.4 week {E['weekly']['week']} "
           f"relative {E['weekly']['rel']['nino34']:+.1f} / traditional {E['weekly']['trad34']:+.1f} · "
           f"box check {E['field']['n34_check']:+.2f} · RONI {E['roni']['last']} {E['roni']['latest']:+.2f}")
+    N = L["natl"]
+    print(f"natl    week {N['week']['week']} box {N['week']['box_mean']:+.2f} · <-1 °C {N['week']['cold_km2']/1e3:.0f}k km² · "
+          f"ERSST {N['hole']['latest']['month']} box-global {N['hole']['latest']['rel']:+.2f} · trend {N['hole']['trend_rel']:+.2f}/century")
+    if carried:
+        print("carried forward: " + ", ".join(c["block"] for c in carried))
     print(f"wrote {a.out}  {len(txt)/1e3:.0f} KB")
 
 

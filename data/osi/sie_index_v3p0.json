@@ -3,13 +3,13 @@
  "quantity": "sea-ice extent, monthly: the mean of the daily extents (grid cells with concentration > 15 %)",
  "unit": "km2",
  "page": "https://osisaf-hl.met.no/v3p0-sea-ice-index",
- "retrieved_utc": "2026-11-12T21:53:12Z",
+ "retrieved_utc": "2026-11-27T18:46:03Z",
  "hemi": {
   "nh": {
    "url": "https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/nh/ice_extent_nh_sii-v3p0_monthly.txt",
-   "sha256": "e5fee97f989f84e6b32ffefa818e132ca6439ee185821d49812d4f1183400a21",
-   "bytes": 17890,
-   "created": "2026-11-12 09:37:01.304944",
+   "sha256": "fad941137b3b3510c6facd3c8a554c3b3d50a0a031d58206d49233d25fb6b1f9",
+   "bytes": 17919,
+   "created": "2026-11-27 09:36:44.755729",
    "header": [
     "Format: FracYear YYYY MM DD SIE_mean[km^2] SIE_source",
     "Area: Northern Hemisphere",
@@ -17,7 +17,7 @@
     "Product: EUMETSAT OSI SAF Sea Ice Index v3.0",
     "References: Product User Manual v2 (2025), Algorithm Theoretical Basis Document v1.1 (2025), Validation Report v1 (2025), https://osi-saf.eumetsat.int/products/osi-420",
     "Source: EUMETSAT OSI SAF Sea Ice Concentration Climate Data Records OSI-450-a1/OSI-430-a/OSI-438 (doi: 10.15770/EUM_SAF_OSI_0023, 10.15770/EUM_SAF_OSI_2014, 10.15770/EUM_SAF_OSI_0024)",
-    "Creation date: 2026-11-12 09:37:01.304944"
+    "Creation date: 2026-11-27 09:36:44.755729"
    ],
    "m0": "197811",
    "mN": "202610",
@@ -597,14 +597,14 @@
     8289573,
     6153967,
     5339093,
-    7116512
+    7118572
    ]
   },
   "sh": {
    "url": "https://osisaf-hl.met.no/archive/osisaf/sea-ice-index/v3p0/timeseries/sh/ice_extent_sh_sii-v3p0_monthly.txt",
-   "sha256": "f959b7fd064dfed7adc8f4dfb0bbd925de9426ebe7845eecf9240fd61f6ca3ac",
-   "bytes": 17867,
-   "created": "2026-11-12 09:41:24.356183",
+   "sha256": "490c682a7ac5d3b03fc089dfd1995899036b8bef12fb0e9db9ed36703ffa01bd",
+   "bytes": 17897,
+   "created": "2026-11-27 09:41:24.422881",
    "header": [
     "Format: FracYear YYYY MM DD SIE_mean[km^2] SIE_source",
     "Area: Southern Hemisphere",
@@ -612,7 +612,7 @@
     "Product: EUMETSAT OSI SAF Sea Ice Index v3.0",
     "References: Product User Manual v2 (2025), Algorithm Theoretical Basis Document v1.1 (2025), Validation Report v1 (2025), https://osi-saf.eumetsat.int/products/osi-420",
     "Source: EUMETSAT OSI SAF Sea Ice Concentration Climate Data Records OSI-450-a1/OSI-430-a/OSI-438 (doi: 10.15770/EUM_SAF_OSI_0023, 10.15770/EUM_SAF_OSI_2014, 10.15770/EUM_SAF_OSI_0024)",
-    "Creation date: 2026-11-12 09:41:24.356183"
+    "Creation date: 2026-11-27 09:41:24.422881"
    ],
    "m0": "197811",
    "mN": "202610",
@@ -1192,7 +1192,7 @@
     15392043,
     17022987,
     17773377,
-    16841087
+    16844324
    ]
   }
  }

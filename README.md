@@ -42,6 +42,7 @@ survives. Recent ones, in the order they were applied:
     build/patch_header_stack.py  11 Oct     header controls as one block of six equal cells
     build/patch_skin_atlas.py    11 Oct     the same skins and header block on the Station Network
     build/patch_atlas_fontload.py 11 Oct    the Station Network's web fonts switch on (escaped onload quotes)
+    build/patch_feature_natl.py  27 Nov     a second featured event, the North Atlantic cold blob; El Niño updated
 
 `scripts/probe_skin.py ORIG NEW_OPS NEW_LAB OUTDIR` checks the skins with a virtual clock: Ops must
 draw the same pixels as the unskinned deck on the map, timeline and El Niño canvases in all four
@@ -76,6 +77,35 @@ Pacific as contours. The field's Niño-3.4 box mean must reproduce CPC's weekly 
 within 0.25 °C or the build stops. The Temp colouring is a forty-year mean that cannot
 show El Niño, which is why the event carries its own contours.
 
+### Correction, 27 Nov 2026 — the field's base
+
+The `anom` variable inside NOAA's OISST v2.1 daily files is against **1971–2000**, not 1991–2020,
+though the deck said 1991–2020 from 24 Sep. Over the Niño-3.4 box it read +0.14 to +0.26 °C warm,
+which tripped the 0.25 °C guard on the week of 18 Nov — and because one failed source aborted the
+whole living layer, the public site sat on its 12 Nov payload. `ingest/oisst.py` now computes the
+anomaly as the files' `sst` minus NOAA PSL's published 1991–2020 daily climatology of the same
+product; the box now reproduces CPC to within 0.1 °C. `ingest/build_events.py` now carries a failed
+source forward with its own observation time and lists it in `meta.carried`, so one source down
+cannot freeze the other five; `verify` fails while anything is carried.
+
+## The featured event — the North Atlantic cold blob
+
+A second tab on the featured card (`build/patch_feature_natl.py`, data by `ingest/natl.py`). No
+agency declares or indexes the cold blob, so nothing on its card is quoted: every number is
+computed from two NOAA products over a box Olympus states (40–65°N, 60–20°W).
+
+- **This week** (layer *N. Atlantic cold blob*, on): OISST minus 1991–2020 on the same week as the
+  El Niño index, contoured at −0.5 / −1 / −2 °C; the box mean; the area colder than −1 °C and its
+  centre. On the globe and on the Arctic disc.
+- **Since 1900** (layer *N. Atlantic warming hole*, off): NOAA ERSSTv5's linear trend per 2° cell,
+  1900 to the last complete year, drawn where it is zero and at −0.2 °C per century; the box and
+  the global ocean (60°S–60°N) as yearly anomalies, and their difference, charted on the card and
+  exported from the Deck log.
+
+It says what the data says that week. On 18 Nov 2026 the box as a whole was +0.15 °C against
+1991–2020; the cold was a 0.83 million km² patch east of Newfoundland. The long signal is the box
+falling behind the ocean: −0.39 °C per century since 1900 (box +0.44, ocean +0.83).
+
 ## The Deck log
 
 `Log` in the deck's header (or the `L` key) opens the record behind the picture, as tables, over the
@@ -97,6 +127,8 @@ beside the deck's number as a reference, never merged.
     python ingest/fetch_sie_index.py data/osi/sie_index_v3p0.json     # OSI SAF's published index
     python ingest/check_sources.py dist/deck.html data/checks/sources.json   # re-derive from the publishers' files
     python build/patch_decklog.py --refresh                           # renew the log's payload only
+    python ingest/build_imagery.py --day YYYY-MM-DD; python ingest/fetch_global.py --day YYYY-MM-DD --out data/imagery
+    python build/deck_imagery_refresh.py dist/deck.html               # the base imagery, nothing else
 
 Run them in this order every month once OSI SAF publishes (consolidated files appear about mid-month); `verify` fails once the checks are 45 days old.
 Inside claude.ai the CSV is saved through the viewer's own save, so the deck is published with the

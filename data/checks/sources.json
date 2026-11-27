@@ -1,5 +1,5 @@
 {
- "checked_utc": "2026-11-12T21:57:51Z",
+ "checked_utc": "2026-11-27T18:46:06Z",
  "by": "ingest/check_sources.py",
  "extent_method": [
   {
@@ -96,9 +96,9 @@
    "url": "https://www.cpc.ncep.noaa.gov/data/indices/rel_wksst9120.txt",
    "values": 157,
    "equal": 157,
-   "first": "2023-11-08",
-   "last": "2026-11-04"
+   "first": "2023-11-22",
+   "last": "2026-11-18"
   },
-  "live_built": "2026-11-12T21:57:24Z"
+  "live_built": "2026-11-27T18:44:39Z"
  }
 }

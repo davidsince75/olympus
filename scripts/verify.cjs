@@ -89,14 +89,37 @@ for (const f of SURFACES) {
           `box ${E.field.n34_check} vs CPC ${E.weekly.trad34}`);
       rec('the anomaly field has contours to draw', E.field.contours.some((c) => c.lines.length > 0),
           E.field.contours.map((c) => `${c.level > 0 ? '+' : ''}${c.level}: ${c.lines.length}`).join(', '));
+      // 27 Nov 2026: the OISST files' own `anom` is against 1971-2000; the field is
+      // now OISST minus PSL's 1991-2020 climatology and must say so
+      rec('the El Niño field is against 1991-2020, computed, not the files\' 1971-2000 anomaly',
+          E.field.base === '1991-2020' && /1991-2020 daily climatology/.test(E.field.source), E.field.source);
     }
+    // the second featured event (27 Nov 2026): the North Atlantic cold blob
+    const N = L.natl;
+    rec('the cold blob is carried', !!N && !!N.week && !!N.hole, N ? `week ${N.week.week}, ERSST to ${N.hole.latest.month}` : 'no LIVE.natl');
+    if (N) {
+      const wage = (Date.now() - Date.parse(N.week.week + 'T12:00:00Z')) / 864e5;
+      rec('the cold blob\'s week is at most three weeks old', wage < 21, `week of ${N.week.week}, ${wage.toFixed(0)} d`);
+      const mage = (Date.now() - Date.parse(N.hole.latest.month + '-15T00:00:00Z')) / 864e5;
+      rec('the long record reaches the last two months', mage < 80, `ERSSTv5 to ${N.hole.latest.month}, mid-month ${mage.toFixed(0)} d ago`);
+      rec('the cold blob has contours to draw, this week and since 1900',
+          N.week.contours.some((c) => c.lines.length > 0) && N.hole.contours.some((c) => c.level === 0 && c.lines.length > 0),
+          N.week.contours.map((c) => `${c.level}: ${c.lines.length}`).join(', ') + ' · trend 0: ' + (N.hole.contours.find((c) => c.level === 0) || { lines: [] }).lines.length);
+      rec('the yearly series is whole', N.hole.rel.length === N.hole.y1 - N.hole.y0 + 1 && N.hole.rel.every(Number.isFinite),
+          `${N.hole.y0}-${N.hole.y1}, ${N.hole.rel.length} years`);
+    }
+    const C = (L.meta && L.meta.carried) || [];
+    rec('no living-layer source was carried forward on the last build', C.length === 0,
+        C.length ? C.map((c) => `${c.block}: ${c.reason}`).join('; ') : 'all rebuilt from source');
   }
   const retired = ['Ines Halvorsen', 'Uncertainty is drawn, not hidden', 'last 18 h', 'the engine is visible',
                    // 24 Sep 2026, the Deck log: the 4.12 vs 3.6 gap is partly the deck's own method, and the
                    // monthly files carry no uncertainty
                    'the Arctic gap is 4.12 against about 3.6', 'with per-cell uncertainty in the source files',
                    // a running mean clipped at the ends of the record still carries the season
-                   'Math.max(0,i-6), b=Math.min(m-1,i+5)'];
+                   'Math.max(0,i-6), b=Math.min(m-1,i+5)',
+                   // 27 Nov 2026: the El Niño field was the files' 1971-2000 anomaly, labelled 1991-2020
+                   'NOAA OISST v2.1 daily anomaly, 0.25°'];
   const found = retired.filter((t) => s.includes(t));
   rec('deck carries none of the retired claims', found.length === 0, found.join(', '));
   // the Deck log (24 Sep 2026): its payload parses, the reference index is OSI SAF's own and in
@@ -137,12 +160,16 @@ run('every layer switch changes the picture', ['scripts/probe_layers.cjs', 'dist
   const errs = /ERRORS: \[\]/.test(o);
   const S = R.S || R[Object.keys(R)[0]];
   // the ground track is a globe-less placeholder; El Niño is tropical and lives on the globe
-  const inert = Object.entries(S.layers).filter(([k, v]) => v <= (S.noise || 0) && k !== 'track' && k !== 'enso').map(([k]) => k);
-  const G = R.GLOBE || {};
+  // the North Atlantic layers are northern and are checked on the Arctic disc instead
+  const inert = Object.entries(S.layers).filter(([k, v]) => v <= (S.noise || 0) && !['track', 'enso', 'natl', 'hole'].includes(k)).map(([k]) => k);
+  const G = R.GLOBE || {}, Nd = R.N || {};
   const ensoInk = G.layers ? G.layers.enso : undefined;
-  const ok = errs && inert.length === 0 && (ensoInk === undefined || ensoInk > (G.noise || 0));
-  return { ok, detail: (inert.length ? `inert on the Antarctic disc: ${inert.join(', ')}` : `${Object.keys(S.layers).length - 2} draw on the Antarctic disc`)
-                     + (ensoInk !== undefined ? `; El Niño contours on the globe: ${ensoInk} px` : '') };
+  const natlInk = Nd.layers ? Nd.layers.natl : 0, holeInk = Nd.layers ? Nd.layers.hole : 0;
+  const ok = errs && inert.length === 0 && (ensoInk === undefined || ensoInk > (G.noise || 0))
+             && natlInk > (Nd.noise || 0) && holeInk > (Nd.noise || 0);
+  return { ok, detail: (inert.length ? `inert on the Antarctic disc: ${inert.join(', ')}` : `${Object.keys(S.layers).length - 4} draw on the Antarctic disc`)
+                     + (ensoInk !== undefined ? `; El Niño contours on the globe: ${ensoInk} px` : '')
+                     + `; cold blob on the Arctic disc: ${natlInk} px this week, ${holeInk} px since 1900` };
 });
 run('the Deck log says what the record says', ['scripts/probe_decklog.cjs', 'dist/deck.html'], tally(/(\d+) passed, (\d+) failed/));
 run('disc and globe zoom', ['scripts/probe_zoom.cjs', 'dist/deck.html'], (o) => ({ ok: /"errors": \[\]/.test(o) && /"pct_G_reset": "100%"/.test(o) }));

@@ -172,6 +172,15 @@ function lgField(L,t){
     const iso=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
     return {s:"AS OF", w:"OISST anomaly, 7-day mean "+fmtDay(iso(d0))+" – "+fmtDay(iso(d1))+", contoured at "+F.levels.map(v=>lgS(v,0)).join(", ")+" °C."+same(iso(d1)+"T12:00:00Z")};
   }
+  case "natl": {
+    const N=natlData(); if(!N) return {s:"NOT CARRIED", w:""};
+    const W=N.week, iso=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
+    return {s:"AS OF", w:"OISST minus 1991–2020, 7-day mean "+fmtDay(iso(W.days[0]))+" – "+fmtDay(iso(W.days[W.days.length-1]))+", contoured at "+W.levels.map(v=>lgS(v,1)).join(", ")+" °C; box mean "+lgS(W.box_mean,2)+" °C."+same(iso(W.days[W.days.length-1])+"T12:00:00Z")};
+  }
+  case "hole": {
+    const N=natlData(); if(!N) return {s:"NOT CARRIED", w:""};
+    return {s:"DERIVED", w:"ERSSTv5 linear trend "+N.hole.y0+"–"+N.hole.y1+" per 2° cell, contoured at 0 and −0.2 °C per century. The same line for every month."};
+  }
   case "deep": {
     const a=amocAt(lgYM(t));
     return {s:"SCHEMATIC", w:"Hand-drawn paths through gateways at their published positions and sill depths, at ×"+OCEAN.depth.exag+" vertical exaggeration. Animation speed: "
@@ -198,8 +207,24 @@ function lgField(L,t){
   return {s:"NOT CARRIED", w:""};
 }
 
+function lgNatlRows(t){
+  const N=natlData(), out=[{grp:"Subpolar North Atlantic 40–65°N 60–20°W · Olympus, from NOAA OISST and ERSSTv5", ex:"cold_blob"}];
+  if(!N){ out.push({q:"Box minus global ocean", v:"", u:"°C", s:"NOT CARRIED", src:"", note:""}); return out; }
+  const H=N.hole, y=Math.floor(t/12), i=y-H.y0, have=i>=0 && i<H.rel.length;
+  const ym=lgYM(t), lm=H.latest.month.replace("-","");
+  out.push({q:"Box anomaly, year", sub:String(y)+", annual mean, vs 1991–2020", v:have?lgS(H.box[i],2):"", u:"°C", s:have?"DERIVED":"NO OBS", ex:"hole_chart",
+    src:"NOAA ERSSTv5 · <code>sst.mnmean.nc</code>", note:have?"":"the series carried is "+H.y0+"–"+H.y1});
+  out.push({q:"Global ocean anomaly, year", sub:"60°S–60°N", v:have?lgS(H.global[i],2):"", u:"°C", s:have?"DERIVED":"NO OBS", ex:"hole_chart",
+    src:"NOAA ERSSTv5", note:""});
+  out.push({q:"Box minus global ocean, year", sub:"", v:have?lgS(H.rel[i],2):"", u:"°C", s:have?"DERIVED":"NO OBS", ex:"hole_chart",
+    src:"NOAA ERSSTv5", note:""});
+  out.push({q:"Box minus global ocean, month", sub:lgMonYr(t), v:ym===lm?lgS(H.latest.rel,2):"", u:"°C", s:ym===lm?"DERIVED":"NOT CARRIED", ex:"blob_month",
+    src:"NOAA ERSSTv5", note:ym===lm?"box "+lgS(H.latest.box,2)+", ocean "+lgS(H.latest.global,2):"the page carries the newest month only, "+H.latest.month});
+  return out;
+}
+
 function lgFrameHTML(){
-  const t=lgNow(), rows=[].concat(lgIceRows("sh",t), lgIceRows("nh",t), lgRapidRows(t), lgEnsoRows(t));
+  const t=lgNow(), rows=[].concat(lgIceRows("sh",t), lgIceRows("nh",t), lgRapidRows(t), lgEnsoRows(t), lgNatlRows(t));
   const tr = r => r.grp
     ? '<tr class="grp"><td colspan="6"'+(r.ex?' data-ex="'+r.ex+'"':'')+'>'+lgEsc(r.grp)+'</td></tr>'
     : '<tr'+(r.ex?' data-ex="'+r.ex+'"':'')+'><td class="q">'+lgEsc(r.q)+(r.sub?'<br><span class="off">'+lgEsc(r.sub)+'</span>':'')+'</td>'
@@ -328,6 +353,19 @@ function lgSeries(id){
       head:[["What","Published NSIDC daily extents, drawn as orange rings on the timeline. A different algorithm and a daily, not monthly, value: never averaged into the deck’s record."]],
       comment:["NSIDC Sea Ice Index daily extents as quoted on the deck; a different algorithm and a daily value, shown for comparison only."]};
   }
+  if(id==="natl"){
+    const N=natlData(); if(!N) return null; const H=N.hole;
+    const cols=[{h:"Year",k:"year",kind:"txt"},{h:"Box",sub:"40–65°N 60–20°W, °C",k:"box_c",kind:"sgn",dp:2},
+      {h:"Global ocean",sub:"60°S–60°N, °C",k:"global_c",kind:"sgn",dp:2},{h:"Box − ocean",sub:"°C",k:"box_minus_global_c",kind:"sgn",dp:2},{h:"Status",k:"status",kind:"tag"}];
+    const rows=H.rel.map((v,i)=>({year:String(H.y0+i), box_c:H.box[i], global_c:H.global[i], box_minus_global_c:v, status:"DERIVED"}));
+    return {nm:"North Atlantic box, yearly", file:"olympus_north_atlantic_box_yearly.csv", cols, rows, cur:null,
+      head:[["What","Annual-mean SST anomaly, against 1991–2020, over the subpolar North Atlantic box and over the global ocean, and their difference, "+H.y0+"–"+H.y1+". The series the cold-blob chart draws."],
+            ["Trend","Box "+lgS(H.trend_box,2)+", ocean "+lgS(H.trend_global,2)+", difference "+lgS(H.trend_rel,2)+" °C per century, least squares over the years listed."],
+            ["Source","NOAA ERSSTv5 monthly, 2°, cosine-weighted area means, computed by <code>ingest/natl.py</code> with the living layer ("+lgEsc(String(LIVE.meta.built).slice(0,10))+")."]],
+      comment:["Olympus, from NOAA ERSSTv5 (sst.mnmean.nc, NOAA PSL). Annual means of monthly SST anomalies vs 1991-2020.",
+               "Box 40-65N 60-20W (Olympus's stated box, not a published index); global ocean 60S-60N; cosine-weighted.",
+               "Trend "+H.y0+"-"+H.y1+": box "+H.trend_box+", global "+H.trend_global+", box minus global "+H.trend_rel+" C per century. Living layer built "+LIVE.meta.built+"."]};
+  }
   if(id==="kp"){
     const K=LIVE.kp; if(!K) return null;
     const cols=[{h:"Time",sub:"UTC",k:"time_utc",kind:"txt"},{h:"Kp",sub:"estimated",k:"kp",kind:"num",dp:2}];
@@ -340,7 +378,7 @@ function lgSeries(id){
   return null;
 }
 const LG_SER = [["extent","Sea-ice extent · monthly"],["clim","Climatology 1991–2020"],["rapid","RAPID 26.5°N · monthly"],
-                ["roni","RONI · seasons"],["nino","Niño-3.4 · weekly"],["nsidc","NSIDC reference points"],["kp","Kp · 6 h"]];
+                ["roni","RONI · seasons"],["nino","Niño-3.4 · weekly"],["natl","N. Atlantic box · yearly"],["nsidc","NSIDC reference points"],["kp","Kp · 6 h"]];
 
 function lgCell(c,v,html){
   if(c.kind==="tag") return v ? (html?lgTag(v):v) : "";
@@ -481,6 +519,14 @@ function lgCards(){
     ["RONI", E.roni.v.length+" seasons, "+lgEsc(E.roni.t0)+" – "+lgEsc(E.roni.last)+" · "+lgA(E.roni.url,"RONI.ascii.txt")],
     ["SST field", lgEsc(E.field.source)+", days "+E.field.days.map(d=>d.slice(6,8)).join(" ")+" "+MON[+E.field.days[0].slice(4,6)-1]+", "+E.field.res_deg+"° block mean, 3 × 3 smoothing, contoured at "+E.field.levels.map(v=>lgS(v,0)).join(" / ")+" °C, "+E.field.window[2]+"° to "+E.field.window[3]+"° latitude · base "+lgEsc(E.field.base)],
     ["Build check", "Box mean "+lgS(E.field.n34_check,2)+" °C against CPC’s traditional "+lgS(E.weekly.trad34,1)+" °C for the same week; the build stops if they differ by more than 0.25."],
+    ["Refresh", "Rebuilt with the living layer, "+lgEsc(String(LIVE.meta.built).replace("T"," ").slice(0,16))+" UTC."]]});
+  const NA=natlData();
+  if(NA) cards.push({t:"North Atlantic cold blob: this week and since "+NA.hole.y0, tag:"DERIVED", lay:"featured event · cold-blob contours · warming hole", ex:"blob_numbers", rows:[
+    ["This week", lgEsc(NA.week.source)+", days "+NA.week.days.map(d=>d.slice(6,8)).join(" ")+" "+MON[+NA.week.days[0].slice(4,6)-1]+", 1° block mean, 3 × 3 smoothing, contoured at "+NA.week.levels.map(v=>lgS(v,1)).join(" / ")+" °C, "+NA.week.window[2]+"° to "+NA.week.window[3]+"°N · "+lgA(NA.week.url,"OISST")+" · "+lgA(NA.week.clim_url,"PSL climatology")],
+    ["Box", "40–65°N, 60–20°W, chosen by Olympus to cover the open subpolar gyre; not a published index. This week "+lgS(NA.week.box_mean,2)+" °C; "+Math.round(NA.week.cold_km2/1e3)+" thousand km² of "+(NA.week.box_km2/1e6).toFixed(2)+" million below −1 °C."],
+    ["Long record", lgEsc(NA.hole.source)+" · "+lgA(NA.hole.url,"ERSSTv5")+". Annual means "+NA.hole.y0+"–"+NA.hole.y1+"; global ocean 60°S–60°N; newest month "+lgEsc(NA.hole.latest.month)+"."],
+    ["Trend, step by step", "<ol><li>annual mean of each 2° cell, "+NA.hole.y0+"–"+NA.hole.y1+", cells with any missing year dropped</li><li>least-squares slope × 100 = °C per century</li><li>contoured at 0 and −0.2 over 25–72°N, 80°W–10°E</li><li>core: coldest slope at 45–60°N inside the box, "+lgS(NA.hole.core.trend,2)+" at "+NA.hole.core.lat+"°N "+Math.abs(NA.hole.core.lon)+"°W</li></ol>"],
+    ["Uncertainty", "<b>Not carried.</b> ERSSTv5 publishes an ensemble for its uncertainty; the early decades rest on sparse ship observations."],
     ["Refresh", "Rebuilt with the living layer, "+lgEsc(String(LIVE.meta.built).replace("T"," ").slice(0,16))+" UTC."]]});
   const liveRows=[];
   if(A.aurora) liveRows.push(["Aurora", lgEsc(A.aurora.source)+", MODEL, observed "+lgEsc(A.aurora.observed)+" · 360 × 46 grid from 45°; values below "+AUR_CUT+" not drawn; brightness normalised on this frame’s maximum ("+aurTop()+"), ten colour steps, softened, turned ×"+AUR_SPIN+" · "+lgA(A.aurora.url,"source")]);

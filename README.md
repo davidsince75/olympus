@@ -106,6 +106,16 @@ It says what the data says that week. On 18 Nov 2026 the box as a whole was +0.1
 1991–2020; the cold was a 0.83 million km² patch east of Newfoundland. The long signal is the box
 falling behind the ocean: −0.39 °C per century since 1900 (box +0.44, ocean +0.83).
 
+## Automation
+
+- **Every morning** (`pages.yml`, 06:30 UTC): the living layer and both featured events are rebuilt
+  from source into the public site. Not committed.
+- **Every month** (`refresh.yml`, the 18th, retried on the 22nd): `build/refresh_all.py` runs the
+  whole refresh — sea ice, OSI SAF index, living layer, imagery, source checks, Deck log — then
+  `npm run verify`; only if both pass is it committed to `main` and the site republished. A failure
+  commits nothing and opens an issue. *Run workflow* on the Actions tab does it on demand.
+- **Not automated:** republishing the claude.ai artifacts, which are public and published by hand.
+
 ## The Deck log
 
 `Log` in the deck's header (or the `L` key) opens the record behind the picture, as tables, over the

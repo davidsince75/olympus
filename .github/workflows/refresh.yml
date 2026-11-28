@@ -1,0 +1,121 @@
+# Olympus — the monthly refresh, committed.
+#
+# What publish.yml does every morning is rebuild the living layer into the
+# public site without committing it. What it cannot do is extend the sea-ice
+# record, renew OSI SAF's index, the imagery, the source checks and the Deck
+# log, because those belong in the repository. Until Nov 2026 that was done by
+# hand once a month. This does it, gated on the same verification as by hand:
+#
+#   1. build/refresh_all.py   every step, in order; any failure stops it
+#   2. npm run verify         the 43 checks; any failure stops it
+#   3. commit and push        only if both passed and something changed
+#   4. publish                runs the Pages workflow on the new commit
+#
+# When: the 18th, because OSI SAF's consolidated monthly files appear around the
+# 16th. Again on the 22nd, which does nothing if the 18th succeeded: it is
+# there for a month when a source was down on the 18th. Failure opens an issue
+# with the run's link, so it is seen without opening Actions.
+#
+# The commit carries dist/deck.html (~13 MB). Once a month is the cadence the
+# history can afford; the daily refresh stays in publish.yml, uncommitted.
+#
+# Needs, once: Settings -> Actions -> General -> Workflow permissions:
+# "Read and write permissions".
+name: Monthly refresh
+on:
+  schedule:
+    - cron: "15 5 18 * *"
+    - cron: "15 5 22 * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if this month has already been refreshed"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: write
+  issues: write
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Already done this month?
+        id: gate
+        run: |
+          tag="Monthly refresh $(date -u +%Y-%m)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          git fetch --quiet --depth=60 origin main
+          if git log origin/main --since="$(date -u +%Y-%m-01)" --format=%s | grep -qF "$tag"; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
+              echo "run=yes" >> "$GITHUB_OUTPUT"; echo "already refreshed, forced"
+            else
+              echo "run=no" >> "$GITHUB_OUTPUT"; echo "already refreshed this month: nothing to do"
+            fi
+          else
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'yes'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'yes'
+        with:
+          node-version: "20"
+
+      - name: Install
+        if: steps.gate.outputs.run == 'yes'
+        run: |
+          pip install numpy netCDF4 contourpy pillow pyproj
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          chrome="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          echo "OLYMPUS_CHROME=$chrome" >> "$GITHUB_ENV"
+          # a few probes name the browser by this path
+          sudo mkdir -p /opt/pw-browsers && sudo ln -sf "$chrome" /opt/pw-browsers/chromium
+
+      - name: Refresh
+        if: steps.gate.outputs.run == 'yes'
+        run: python build/refresh_all.py
+
+      - name: Verify
+        if: steps.gate.outputs.run == 'yes'
+        run: npm run verify
+
+      - name: Commit and push
+        if: steps.gate.outputs.run == 'yes'
+        id: commit
+        run: |
+          git config user.name "olympus-refresh[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data dist build/decklog
+          if git diff --cached --quiet; then
+            echo "nothing changed"; echo "pushed=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git commit -q -m "${{ steps.gate.outputs.tag }}" -m "Sea ice, OSI SAF index, living layer, featured events, imagery, source checks and Deck log, by build/refresh_all.py. npm run verify passed. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          git push origin HEAD:main
+          echo "pushed=yes" >> "$GITHUB_OUTPUT"
+
+      # a push made with this workflow's token does not start other workflows;
+      # a dispatch does
+      - name: Publish the site
+        if: steps.commit.outputs.pushed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
+
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "${{ steps.gate.outputs.tag }} failed" \
+            --body "The monthly refresh stopped. Nothing was committed; the site keeps last month's record and still rebuilds its living layer daily. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The 22nd retries automatically; or fix and run *Monthly refresh* by hand."

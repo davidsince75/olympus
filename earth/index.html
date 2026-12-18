@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Olympus · Earth now</title>
+<meta name="claude:search" content="A live 3D globe of the Earth lit by the Sun at the current time, with real satellite cloud photos, city lights on the night side, a glowing atmosphere, the Moon, the stars and the International Space Station on its orbit. Drag to turn the globe, scroll to zoom, switch layers, or run the clock at one hour a second. A web-based planet viewer in the style of a mission-control Earth monitor.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/saira-condensed@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<style>
+  :root{
+    --field:#04070B; --ink:#DDE8F1; --ink2:#93A7BA; --ink3:#5F7286; --line:#26374A;
+    --ice:#7FE3F5; --sun:#F2C66D;
+    --disp:"Saira Condensed","Arial Narrow",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+    --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--field);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:fixed;pointer-events:none;z-index:2}
+  .hud *{pointer-events:auto}
+  .hud{text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}
+  body::before,body::after{content:"";position:fixed;left:0;right:0;z-index:1;pointer-events:none}
+  body::before{top:0;height:170px;background:linear-gradient(rgba(4,7,11,.7),rgba(4,7,11,0))}
+  body::after{bottom:0;height:120px;background:linear-gradient(rgba(4,7,11,0),rgba(4,7,11,.75))}
+  #id{top:max(18px,env(safe-area-inset-top));left:22px;max-width:min(420px,80vw)}
+  #id h1{margin:0;font:500 15px/1 var(--disp);letter-spacing:.02em;color:var(--ink2)}
+  #clock{font:500 clamp(34px,5vw,52px)/1.05 var(--disp);letter-spacing:.01em;margin-top:6px;font-variant-numeric:tabular-nums}
+  #clock small{font-size:.42em;color:var(--ink3);margin-left:.35em}
+  #date{font:12px/1.4 var(--mono);color:var(--ink2)}
+  #subsolar{font:12px/1.4 var(--mono);color:var(--ink3);margin-top:2px}
+  #subsolar b{font-weight:400;color:var(--sun)}
+  #controls{left:22px;bottom:max(22px,env(safe-area-inset-bottom));display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;right:22px}
+  .group{display:flex;gap:2px;border:1px solid var(--line);border-radius:3px;padding:2px;background:rgba(4,7,11,.55);backdrop-filter:blur(6px)}
+  button{font:12px/1 var(--sans);color:var(--ink3);background:none;border:0;border-radius:2px;padding:7px 10px;cursor:pointer}
+  button[aria-pressed="true"]{color:var(--ink);background:#0f1a26}
+  button:focus-visible{outline:1px solid var(--ice);outline-offset:1px}
+  button:hover{color:var(--ink)}
+  #src{flex:1 1 320px;font:11px/1.45 var(--sans);color:var(--ink3);text-align:right;min-width:260px}
+  #src a{color:var(--ink2)}
+  #timeNote{color:var(--sun)}
+  .lbl{position:fixed;z-index:1;font:11px/1.2 var(--mono);color:var(--ink2);white-space:nowrap;transform:translate(10px,-50%);pointer-events:none;text-shadow:0 0 4px #000}
+  .lbl.sun{color:var(--sun)} .lbl.iss{color:var(--ice)}
+  #load{position:fixed;inset:0;display:grid;place-items:center;font:12px var(--mono);color:var(--ink3);z-index:3;pointer-events:none;transition:opacity .6s}
+  @media (max-width:640px){#src{text-align:left}#clock{font-size:34px}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "satellite.js":"https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/+esm"
+}}
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="Globe of the Earth lit by the Sun at the time shown"></canvas>
+<div id="load">Loading imagery…</div>
+
+<div class="hud" id="id">
+  <h1>Olympus · Earth now</h1>
+  <div id="clock">--:--:--<small>UTC</small></div>
+  <div id="date"></div>
+  <div id="subsolar"></div>
+</div>
+
+<div class="hud" id="controls">
+  <div class="group" role="group" aria-label="Layers">
+    <button data-k="clouds" aria-pressed="true">Clouds</button>
+    <button data-k="lights" aria-pressed="true">City lights</button>
+    <button data-k="iss" aria-pressed="true">Space station</button>
+    <button data-k="stars" aria-pressed="true">Stars</button>
+    <button data-k="grid" aria-pressed="false">Grid</button>
+  </div>
+  <div class="group" role="group" aria-label="Clock speed">
+    <button data-speed="1" aria-pressed="true">Live</button>
+    <button data-speed="3600" aria-pressed="false">1 hour a second</button>
+  </div>
+  <div id="src">
+    <span id="timeNote" hidden>Clouds stay as photographed on <span class="cday"></span>; they are pictures, not a forecast. </span>
+    Clouds: real satellite photos from <span class="cday"></span> (NOAA-20, NOAA-21, Aqua). Surface: Blue Marble 2004. City lights: Black Marble 2016. All via NASA GIBS.
+    Sunlight, Moon and the ISS are computed for the time shown (ISS orbit: CelesTrak). Stars: Hipparcos via d3-celestial.
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import * as sat from "satellite.js";
+
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+// what was built, and when: the manifest written by ingest/build_globe_textures.py
+const MAN = await fetch("textures/manifest.json").then(r=>r.json()).catch(()=>({files:{}}));
+const fmtDay = s => s ? new Date(s+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}) : "an unknown day";
+document.querySelectorAll(".cday").forEach(e=>e.textContent=fmtDay(MAN.cloud_day));
+
+/* ---------- astronomy (low precision, good to ~0.01° for the Sun, ~0.3° Moon) ---------- */
+function jd(d){ return d.getTime()/86400000 + 2440587.5; }
+function gmst(d){ // radians
+  const T=(jd(d)-2451545)/36525;
+  let g=280.46061837+360.98564736629*(jd(d)-2451545)+0.000387933*T*T-T*T*T/38710000;
+  return ((g%360)+360)%360*D2R;
+}
+function sunRaDec(d){
+  const n=jd(d)-2451545, L=(280.460+0.9856474*n)*D2R, g=(357.528+0.9856003*n)*D2R;
+  const lam=L+(1.915*Math.sin(g)+0.020*Math.sin(2*g))*D2R, eps=(23.439-0.0000004*n)*D2R;
+  return {ra:Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)), dec:Math.asin(Math.sin(eps)*Math.sin(lam)), lam};
+}
+function moonRaDec(d){ // Meeus-style truncated series
+  const n=jd(d)-2451545;
+  const L=(218.316+13.176396*n)*D2R, M=(134.963+13.064993*n)*D2R, F=(93.272+13.229350*n)*D2R;
+  const D=(297.850+12.190749*n)*D2R, Ms=(357.529+0.98560028*n)*D2R;
+  let lon=L+(6.289*Math.sin(M)+1.274*Math.sin(2*D-M)+0.658*Math.sin(2*D)+0.214*Math.sin(2*M)-0.186*Math.sin(Ms)-0.114*Math.sin(2*F))*D2R;
+  let lat=(5.128*Math.sin(F))*D2R;
+  const eps=23.439*D2R;
+  const ra=Math.atan2(Math.sin(lon)*Math.cos(eps)-Math.tan(lat)*Math.sin(eps),Math.cos(lon));
+  const dec=Math.asin(Math.sin(lat)*Math.cos(eps)+Math.cos(lat)*Math.sin(eps)*Math.sin(lon));
+  return {ra,dec,lon};
+}
+// Earth-fixed frame: y = north pole, lon 0 on +x, lon -90 on +z (matches SphereGeometry UVs)
+function ecef(latR,lonR,r=1){ return new THREE.Vector3(r*Math.cos(latR)*Math.cos(lonR), r*Math.sin(latR), -r*Math.cos(latR)*Math.sin(lonR)); }
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const fmtLat=a=>`${Math.abs(a*R2D).toFixed(1)}°${a>=0?"N":"S"}`, fmtLon=a=>`${Math.abs(a*R2D).toFixed(1)}°${a>=0?"E":"W"}`;
+
+/* ---------- renderer ---------- */
+const canvas=document.getElementById("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(30,1,0.01,1000);
+const controls=new OrbitControls(camera,canvas);
+controls.enableDamping=true; controls.dampingFactor=0.06; controls.enablePan=false;
+controls.minDistance=1.25; controls.maxDistance=14; controls.rotateSpeed=0.5; controls.zoomSpeed=0.7;
+controls.autoRotate=!matchMedia("(prefers-reduced-motion: reduce)").matches; controls.autoRotateSpeed=0.12;
+
+const big=renderer.capabilities.maxTextureSize>=8192 && "earth_day.jpg" in (MAN.files||{});
+const sfx=big?"":"_4k";
+const loader=new THREE.TextureLoader();
+let loaded=0; const loadEl=document.getElementById("load");
+function tex(url,srgb){
+  return new Promise((ok,err)=>loader.load(url,t=>{
+    t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true;
+    loadEl.textContent=`Loading ${big?"8K":"4K"} imagery… ${++loaded} of 4`; ok(t);
+  },undefined,err));
+}
+const [dayT,nightT,cloudT,waterT]=await Promise.all([
+  tex(`textures/earth_day${sfx}.jpg`,true), tex(`textures/earth_night${sfx}.jpg`,true),
+  tex(`textures/clouds${sfx}.jpg`,false),   tex(`textures/water${sfx}.png`,false)]);
+
+/* ---------- Earth ---------- */
+const U={ dayMap:{value:dayT}, nightMap:{value:nightT}, cloudMap:{value:cloudT}, waterMap:{value:waterT},
+  sunDir:{value:new THREE.Vector3(1,0,0)}, showClouds:{value:1}, showLights:{value:1} };
+const earthMat=new THREE.ShaderMaterial({uniforms:U,
+  vertexShader:`
+    varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    void main(){ vUv=uv; vN=normalize(position); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz;
+      gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:`
+    uniform sampler2D dayMap,nightMap,cloudMap,waterMap; uniform vec3 sunDir; uniform float showClouds,showLights;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    const float PI=3.14159265;
+    void main(){
+      vec3 N=normalize(vN), S=normalize(sunDir), V=normalize(cameraPosition-vP);
+      float mu=dot(N,S);
+      vec3 east=normalize(vec3(N.z,0.,-N.x)+1e-6), north=cross(N,east);
+      float cl=max(cos(asin(clamp(N.y,-1.,1.))),0.05);
+      // cloud parallax shadow: sample the cloud the sunbeam passed through
+      vec2 sh=vec2(dot(S,east)/(2.*PI*cl), dot(S,north)/PI)*0.0035;
+      float cloud=texture2D(cloudMap,vUv).r*showClouds;
+      float shadow=texture2D(cloudMap,vUv-sh).r*showClouds;
+      vec3 day=texture2D(dayMap,vUv).rgb;
+      float lit=clamp(mu,0.,1.);
+      float tw=exp(-pow((mu-0.01)/0.06,2.));               // twilight band
+      vec3 sunCol=mix(vec3(1.),vec3(1.,.55,.30),tw);
+      vec3 surf=day*(0.004+1.05*pow(lit,0.85))*mix(vec3(1.),sunCol,0.6)*(1.-0.55*shadow*smoothstep(0.,.2,mu));
+      // sun glint on open water
+      float water=texture2D(waterMap,vUv).r;
+      vec3 H=normalize(S+V);
+      float sp=pow(max(dot(N,H),0.),220.)*0.55+pow(max(dot(N,H),0.),24.)*0.035;
+      surf+=vec3(1.,.93,.82)*sp*water*(1.-cloud)*smoothstep(0.,.15,mu);
+      // clouds: lit white, warm at dusk, faint in moonless night
+      vec3 cc=vec3(1.)*(0.006+0.98*smoothstep(-0.06,0.55,mu))*sunCol;
+      vec3 col=mix(surf,cc,cloud*0.96);
+      // city lights fade in after dusk, dimmed under cloud
+      vec3 nl=texture2D(nightMap,vUv).rgb;
+      float lum=max(dot(nl,vec3(.3,.5,.2))-0.035,0.);
+      float night=1.-smoothstep(-0.12,0.04,mu);
+      col+=vec3(1.,.74,.42)*pow(lum,1.25)*3.2*night*(1.-0.75*cloud)*showLights;
+      // atmosphere seen through: blue haze at the limb on the day side
+      float fr=pow(1.-max(dot(N,V),0.),2.6);
+      col=mix(col,vec3(.30,.52,1.)*(0.2+0.8*lit),fr*0.55*smoothstep(-0.2,0.35,mu));
+      gl_FragColor=vec4(col,1.);
+      #include <colorspace_fragment>
+    }`});
+const earth=new THREE.Mesh(new THREE.SphereGeometry(1,384,192),earthMat);
+scene.add(earth);
+
+/* ---------- atmosphere shell ---------- */
+const atmo=new THREE.Mesh(new THREE.SphereGeometry(1.08,128,64),new THREE.ShaderMaterial({
+  uniforms:{sunDir:U.sunDir}, side:THREE.BackSide, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:`uniform vec3 sunDir; varying vec3 vW;
+    void main(){
+      vec3 d=normalize(vW-cameraPosition);
+      float t=-dot(cameraPosition,d); vec3 pc=cameraPosition+d*t;
+      float h=length(pc);                    // how close the sight line passes to the centre
+      if(h<1.0) discard;                     // the planet is in front: its own shader draws the inner haze
+      float a=exp(-(h-1.0)/0.011)*0.95+exp(-(h-1.0)/0.04)*0.07;
+      float s=dot(normalize(pc),normalize(sunDir));
+      float lit=smoothstep(-0.30,0.25,s);
+      vec3 c=mix(vec3(.004,.006,.015),vec3(.30,.55,1.0),lit);
+      c+=vec3(.9,.42,.18)*exp(-pow((s-0.04)/0.07,2.))*0.30;   // sunset rim at the terminator
+      gl_FragColor=vec4(c*a,1.);
+      #include <colorspace_fragment>
+    }`}));
+scene.add(atmo);
+
+/* ---------- graticule ---------- */
+const gpts=[];
+for(let lat=-60;lat<=60;lat+=30) for(let lon=-180;lon<180;lon+=2){ gpts.push(ecef(lat*D2R,lon*D2R,1.002),ecef(lat*D2R,(lon+2)*D2R,1.002)); }
+for(let lon=-180;lon<180;lon+=30) for(let lat=-88;lat<88;lat+=2){ gpts.push(ecef(lat*D2R,lon*D2R,1.002),ecef((lat+2)*D2R,lon*D2R,1.002)); }
+const grid=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gpts),
+  new THREE.LineBasicMaterial({color:0x7FE3F5,transparent:true,opacity:.13,depthWrite:false}));
+grid.visible=false; scene.add(grid);
+
+/* ---------- stars (Hipparcos, mag ≤ 6) ---------- */
+const stars=new THREE.Group(); scene.add(stars);
+fetch("data/stars.json").then(r=>r.json()).then(list=>{
+  const pos=[],col=[],size=[];
+  for(const [ra,dec,mag,bv] of list){
+    const p=ecef(dec*D2R,ra*D2R,400); pos.push(p.x,p.y,p.z);
+    const t=Math.min(Math.max((bv+0.3)/2.0,0),1);                     // blue→orange by colour index
+    col.push(0.75+0.25*t, 0.82+0.05*(1-t), 1.0-0.35*t);
+    size.push(Math.max(0.6, 4.2-0.62*mag));
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  g.setAttribute("size",new THREE.Float32BufferAttribute(size,1));
+  stars.add(new THREE.Points(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{pr:{value:renderer.getPixelRatio()}},
+    vertexShader:`attribute float size; attribute vec3 color; varying vec3 vc; varying float va; uniform float pr;
+      void main(){ vc=color; va=clamp(size/3.5,0.25,1.); gl_PointSize=size*pr; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);} `,
+    fragmentShader:`varying vec3 vc; varying float va; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.0,d);
+      gl_FragColor=vec4(vc*a*va,1.); }`})));
+});
+
+/* ---------- Sun and Moon markers (directions, not to scale) ---------- */
+function glowSprite(rgb,size){
+  const c=document.createElement("canvas"); c.width=c.height=128; const x=c.getContext("2d");
+  const g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,`rgba(${rgb},1)`); g.addColorStop(.12,`rgba(${rgb},.9)`); g.addColorStop(.35,`rgba(${rgb},.18)`); g.addColorStop(1,`rgba(${rgb},0)`);
+  x.fillStyle=g; x.fillRect(0,0,128,128);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  s.scale.setScalar(size); return s;
+}
+const sunSprite=glowSprite("255,226,170",9); sunSprite.material.depthTest=true; scene.add(sunSprite);
+const moon=new THREE.Mesh(new THREE.SphereGeometry(0.5,48,24),new THREE.MeshLambertMaterial({color:0xcfcac2}));
+const moonLight=new THREE.DirectionalLight(0xffffff,2.2); scene.add(moon,moonLight,moonLight.target);
+scene.add(new THREE.AmbientLight(0x223344,0.06));
+
+/* ---------- ISS ---------- */
+const issInfo=await (await fetch("data/iss.json")).json();
+const satrec=sat.twoline2satrec(issInfo.l1,issInfo.l2);
+const iss=new THREE.Group(); scene.add(iss);
+const issDot=glowSprite("127,227,245",0.06); iss.add(issDot);
+const trackGeo=new THREE.BufferGeometry();
+const track=new THREE.Line(trackGeo,new THREE.LineBasicMaterial({color:0x7FE3F5,transparent:true,opacity:.45,depthWrite:false}));
+iss.add(track);
+function issAt(d){
+  const pv=sat.propagate(satrec,d); if(!pv||!pv.position) return null;
+  const geo=sat.eciToGeodetic(pv.position,sat.gstime(d));
+  return {lat:geo.latitude,lon:geo.longitude,h:geo.height,p:ecef(geo.latitude,geo.longitude,1+geo.height/6371)};
+}
+let lastTrack=0;
+function updateTrack(d){
+  const pts=[]; for(let m=-30;m<=60;m+=1){ const s=issAt(new Date(d.getTime()+m*60000)); if(s) pts.push(s.p); }
+  trackGeo.setFromPoints(pts);
+}
+
+/* ---------- labels ---------- */
+function label(cls,text){ const e=document.createElement("div"); e.className="lbl "+cls; e.textContent=text; document.body.appendChild(e); return e; }
+const L={sun:label("sun","Sun"),moon:label("moon","Moon"),iss:label("iss","ISS")};
+const tmp=new THREE.Vector3();
+function place(el,world,show){
+  if(!show){ el.style.display="none"; return; }
+  // hidden if the Earth is between the camera and the point
+  const o=camera.position, dir=tmp.copy(world).sub(o); const len=dir.length(); dir.divideScalar(len);
+  const b=o.dot(dir), c=o.lengthSq()-1, disc=b*b-c;
+  const occluded = disc>0 && (-b-Math.sqrt(disc))>0 && (-b-Math.sqrt(disc))<len;
+  const p=world.clone().project(camera);
+  if(occluded||p.z>1||Math.abs(p.x)>1.05||Math.abs(p.y)>1.05){ el.style.display="none"; return; }
+  el.style.display="block";
+  el.style.left=((p.x+1)/2*innerWidth)+"px"; el.style.top=((1-p.y)/2*innerHeight)+"px";
+}
+
+/* ---------- clock ---------- */
+let speed=1, simBase=Date.now(), realBase=performance.now();
+const simNow=()=>new Date(simBase+(performance.now()-realBase)*speed);
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+
+/* ---------- controls ---------- */
+const show={clouds:true,lights:true,iss:true,stars:true,grid:false};
+document.querySelectorAll("[data-k]").forEach(b=>b.addEventListener("click",()=>{
+  const k=b.dataset.k; show[k]=!show[k]; b.setAttribute("aria-pressed",show[k]);
+  U.showClouds.value=show.clouds?1:0; U.showLights.value=show.lights?1:0;
+  iss.visible=show.iss; stars.visible=show.stars; grid.visible=show.grid;
+}));
+document.querySelectorAll("[data-speed]").forEach(b=>b.addEventListener("click",()=>{
+  const now=simNow(); speed=+b.dataset.speed;
+  if(speed===1){ simBase=Date.now(); } else simBase=now.getTime();
+  realBase=performance.now();
+  document.querySelectorAll("[data-speed]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  $("timeNote").hidden=speed===1;
+}));
+
+/* ---------- initial camera: a third of the way into the day side, so the terminator shows ---------- */
+{
+  const d=simNow(), s=sunRaDec(d), lon=wrap(s.ra-gmst(d));
+  const asp=innerWidth/innerHeight, h=15*D2R;
+  const dist=Math.min(13,Math.max(1/Math.sin(0.80*h), 1/Math.sin(0.90*Math.atan(Math.tan(h)*asp))));
+  camera.position.copy(ecef(22*D2R,lon-55*D2R,dist));
+  controls.update();
+}
+function resize(){ renderer.setSize(innerWidth,innerHeight,false); camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix(); }
+addEventListener("resize",resize); resize();
+
+/* ---------- frame ---------- */
+let lastHud=0;
+function frame(t){
+  const d=simNow(), g=gmst(d);
+  const s=sunRaDec(d), sLat=s.dec, sLon=wrap(s.ra-g);
+  const S=ecef(sLat,sLon); U.sunDir.value.copy(S);
+  sunSprite.position.copy(S).multiplyScalar(90);
+  const m=moonRaDec(d), M=ecef(m.dec,wrap(m.ra-g));
+  moon.position.copy(M).multiplyScalar(60);
+  moonLight.position.copy(moon.position).add(S); moonLight.target.position.copy(moon.position);
+  stars.rotation.y=-g;
+  // ISS
+  let si=null;
+  if(show.iss){ si=issAt(d); if(si) issDot.position.copy(si.p);
+    if(Math.abs(d-lastTrack)>20000*Math.max(1,speed/60)){ updateTrack(d); lastTrack=d.getTime(); } }
+  controls.update(); renderer.render(scene,camera);
+  // labels
+  const phase=(1-Math.cos(wrap(m.lon-s.lam)))/2;
+  L.moon.textContent=`Moon · ${Math.round(phase*100)}% lit`;
+  place(L.sun,sunSprite.position,true); place(L.moon,moon.position,true);
+  if(si){ L.iss.textContent=`ISS · ${Math.round(si.h)} km`; place(L.iss,si.p,show.iss); } else place(L.iss,tmp,false);
+  if(t-lastHud>200){ lastHud=t;
+    $("clock").firstChild.nodeValue=`${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+    $("date").textContent=d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+    $("subsolar").innerHTML=`Sun overhead at <b>${fmtLat(sLat)} ${fmtLon(sLon)}</b>`;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+loadEl.style.opacity=0; setTimeout(()=>loadEl.remove(),700);
+window.__olympus={camera,controls,renderer,setTime:(ms)=>{simBase=ms;realBase=performance.now();speed=0;}};
+</script>
+</body>
+</html>

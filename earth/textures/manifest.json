@@ -1,0 +1,26 @@
+{
+ "generated_utc": "2026-12-18T21:12:00Z",
+ "cloud_day": "2026-12-17",
+ "cloud_next_day_band": "2026-12-18",
+ "note": "Committed 4K fallback, shown only if the daily rebuild in pages.yml fails. The live site overwrites this folder every morning.",
+ "method": "see the docstring of ingest/build_globe_textures.py",
+ "imaged_fraction": 0.815,
+ "files": {
+  "clouds_4k.jpg": {
+   "bytes": 1907009,
+   "sha256": "39e1b84f2f214c308cc7d9ac9d36af41a1272134d7c2bcb9ccb0ec5437ba918f"
+  },
+  "earth_day_4k.jpg": {
+   "bytes": 905418,
+   "sha256": "345a5470099b3002777c9fbe4cf3c383bd2eabc75fc38eb7d542ce21a3e2a0b0"
+  },
+  "earth_night_4k.jpg": {
+   "bytes": 490514,
+   "sha256": "4680d546fc95c81ed16e54a6edf6106915d79405f81f120ca9c978525f0539ee"
+  },
+  "water_4k.png": {
+   "bytes": 188175,
+   "sha256": "c019ef247db1f80e3828a70ad903965e12781e65116f28db2e6ddb0c908f16da"
+  }
+ }
+}

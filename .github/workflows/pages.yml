@@ -38,6 +38,16 @@ jobs:
         run: python ingest/build_events.py data/events/live.json --prev dist/deck.html
       - name: Assemble the site
         run: python build/build_site.py site --live data/events/live.json
+      # The Earth globe (earth/). The committed folder carries 4K imagery as a
+      # fallback; this replaces it with today's 8K surface, lights and the
+      # clouds GIBS photographed yesterday. A source being down keeps the fallback.
+      - name: Add the Earth globe
+        run: cp -r earth site/earth
+      - name: Rebuild the globe's imagery from source
+        continue-on-error: true
+        run: |
+          pip install opencv-python-headless
+          python ingest/build_globe_textures.py site/earth
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

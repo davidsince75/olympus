@@ -1,10 +1,10 @@
 {
- "generated_utc": "2026-11-27T18:44:14Z",
+ "generated_utc": "2026-12-22T12:41:55Z",
  "hemisphere": "sh",
  "ng": 220,
  "per": 100,
  "levels": 100,
- "n": 572,
+ "n": 573,
  "m0": "197811",
  "epsg": 3976,
  "normalising_latitude": -45.0,
@@ -15,8 +15,8 @@
   "checked_against_published_deck": 570,
   "extended": {
    "by": "ingest/extend_osisaf.py",
-   "check": "202609 re-derived from source: extent and all 48400 cells identical",
-   "utc": "2026-11-27T18:44:14Z"
+   "check": "202610 re-derived from source: extent and all 48400 cells identical",
+   "utc": "2026-12-22T12:41:55Z"
   }
  },
  "ymo": [
@@ -591,7 +591,8 @@
   572,
   573,
   574,
-  575
+  575,
+  576
  ],
  "ext": [
   17.054,
@@ -1165,7 +1166,8 @@
   15.658,
   17.343,
   18.085,
-  17.124
+  17.124,
+  15.357
  ],
  "runs": [
   [
@@ -1202,7 +1204,7 @@
   12.0521
  ],
  "file0": "ice_conc_sh_ease2-250_cdr-v3p0_197811.nc",
- "fileN": "ice_conc_sh_ease2-250_icdr-v3p0-amsr_202610.nc",
+ "fileN": "ice_conc_sh_ease2-250_icdr-v3p0-amsr_202611.nc",
  "source_root": "https://thredds.met.no/thredds/dodsC/osisaf/met.no/reprocessed/ice",
  "sheets": [
   "osi_sh_0.png",
